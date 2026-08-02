@@ -5,8 +5,6 @@ import './Auth.css';
 const VerifyOtp = () => {
   const location = useLocation();
   const navigate = useNavigate();
-
-  // If user came from Signup, email will be in route state
   const [email, setEmail] = useState(location.state?.email || '');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -14,27 +12,15 @@ const VerifyOtp = () => {
 
   const handleVerify = async (e) => {
     e.preventDefault();
-    setError('');
-
-    if (!email || !otp) {
-      setError('Please enter both email and OTP');
-      return;
-    }
-
+    setLoading(true);
     try {
-      setLoading(true);
       const response = await fetch('http://localhost:5000/api/auth/verify-otp', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, otp }),
       });
-
       const data = await response.json();
-
       if (data.success) {
-        // On successful verification, user is created and token returned
         localStorage.setItem('authToken', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
         navigate('/chat-rooms');
@@ -42,7 +28,6 @@ const VerifyOtp = () => {
         setError(data.message || 'OTP verification failed');
       }
     } catch (err) {
-      console.error(err);
       setError('Failed to connect to server');
     } finally {
       setLoading(false);
@@ -51,47 +36,40 @@ const VerifyOtp = () => {
 
   return (
     <div className="auth-container">
-      <div className="auth-card">
-        <h1>Revenue Lens</h1>
-        <h2>Verify OTP</h2>
+      <div className="auth-layout">
+        {/* Left Side: Consistent Spotlight */}
+        <div className="auth-spotlight">
+          <div className="brand-chip">Security Step</div>
+          <h1>Verify your identity</h1>
+          <p>Please enter the 6-digit code sent to your email to complete your registration.</p>
+        </div>
 
-        {error && <div className="error-message">{error}</div>}
+        {/* Right Side: Centered OTP Card */}
+        <div className="auth-card-wrapper">
+          <div className="auth-card">
+            <div className="auth-header">
+              <h2>Enter Verification Code</h2>
+              <p>Sent to: <strong>{email}</strong></p>
+            </div>
 
-        <form onSubmit={handleVerify} className="auth-form">
-          <div className="form-group">
-            <label>Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
-              required
-            />
+            {error && <div className="error-message">{error}</div>}
+
+            <form onSubmit={handleVerify} className="auth-form">
+              <div className="form-group floating">
+                <input type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder=" " required maxLength="6" />
+                <label>6-Digit OTP</label>
+              </div>
+
+              <button type="submit" className="btn-primary btn-full" disabled={loading}>
+                {loading ? <div className="spinner" /> : 'Verify Account'}
+              </button>
+            </form>
+
+            <p className="auth-footer">
+              Didn't receive the code? <Link to="/signup">Resend</Link>
+            </p>
           </div>
-
-          <div className="form-group">
-            <label>OTP</label>
-            <input
-              type="text"
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              placeholder="Enter the OTP sent to your email"
-              required
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary btn-full"
-            disabled={loading}
-          >
-            {loading ? 'Verifying...' : 'Verify OTP'}
-          </button>
-        </form>
-
-        <p className="auth-footer">
-          Already verified? <Link to="/login">Login here</Link>
-        </p>
+        </div>
       </div>
     </div>
   );

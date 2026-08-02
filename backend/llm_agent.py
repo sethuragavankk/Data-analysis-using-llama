@@ -1270,7 +1270,7 @@ def run_langgraph_analytics(mysql_config: Dict[str, Any], user_query: str,
             }
 
         model_name = os.environ.get("OLLAMA_MODEL", "llama3.1:8b")
-        base_url = os.environ.get("http://172.17.22.12:11434", "http://172.17.22.12:11434")
+        base_url = os.environ.get("http://localhost:11434", "http://localhost:11434")
         
         
         try:

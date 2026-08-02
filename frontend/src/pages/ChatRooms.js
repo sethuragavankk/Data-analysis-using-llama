@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Header from '../components/ChatWidget/Header/Header'; // Adjust path if Header.jsx is in a parent/different folder
 import './ChatRooms.css';
 
-const ChatRooms = () => {
+const ChatRooms = ({ onLogout }) => {
   const [activeTab, setActiveTab] = useState('list');
   const [rooms, setRooms] = useState([]);
   const [joinCode, setJoinCode] = useState('');
@@ -10,6 +11,7 @@ const ChatRooms = () => {
   const [roomDescription, setRoomDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [requestCount, setRequestCount] = useState(0); // If manual request badge is needed
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -68,7 +70,6 @@ const ChatRooms = () => {
         setRoomDescription('');
         setActiveTab('list');
         setError('');
-        alert(`Room created! Code: ${newRoom.room.code}`);
       } else {
         setError(newRoom.message || 'Failed to create room');
       }
@@ -104,7 +105,6 @@ const ChatRooms = () => {
         setJoinCode('');
         setActiveTab('list');
         setError('');
-        alert(`Joined room: ${room.room.name}`);
         fetchUserRooms();
       } else {
         setError(room.message || 'Failed to join room');
@@ -117,8 +117,8 @@ const ChatRooms = () => {
     }
   };
 
-  const handleDeleteRoom = async (roomId, roomName) => {
-    if (!window.confirm(`Are you sure you want to delete "${roomName}"? This action cannot be undone.`)) {
+  const handleDeleteRoom = async (roomId, targetRoomName) => {
+    if (!window.confirm(`Are you sure you want to delete "${targetRoomName}"? This action cannot be undone.`)) {
       return;
     }
 
@@ -134,7 +134,6 @@ const ChatRooms = () => {
       if (data.success) {
         setRooms(rooms.filter(room => room._id !== roomId));
         setError('');
-        alert('Room deleted successfully');
       } else {
         setError(data.message || 'Failed to delete room');
       }
@@ -150,149 +149,200 @@ const ChatRooms = () => {
     navigate(`/chat/${roomId}`);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('user');
-    navigate('/login');
-  };
-
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
 
   return (
-    <div className="chat-rooms-container">
-      <div className="chat-rooms-header">
-        <button className="btn-back" onClick={() => navigate('/dashboard')}>← Back</button>
-        <h1>Chat Rooms</h1>
-        <div className="header-right">
-          <span className="user-name">👤 {currentUser.name}</span>
-          <button className="btn-logout" onClick={handleLogout}>Logout</button>
-        </div>
-      </div>
+    <div className="app-layout-wrapper">
+      {/* Global Header Component */}
+      <Header 
+        myManualRequestsCount={requestCount}
+        onOpenRequests={() => navigate('/dashboard')}
+        onLogout={onLogout}
+      />
 
-      <div className="chat-rooms-content">
-        <div className="tabs">
-          <button
-            className={`tab-btn ${activeTab === 'list' ? 'active' : ''}`}
-            onClick={() => setActiveTab('list')}
-          >
-            My Rooms
-          </button>
-          <button
-            className={`tab-btn ${activeTab === 'join' ? 'active' : ''}`}
-            onClick={() => setActiveTab('join')}
-          >
-            Join Room
-          </button>
-          <button
-            className={`tab-btn ${activeTab === 'create' ? 'active' : ''}`}
-            onClick={() => setActiveTab('create')}
-          >
-            Create Room
-          </button>
-        </div>
+      <main className="chat-rooms-main-content">
+        <div className="chat-rooms-container animate-fade">
+          
+          {/* Page Top Heading & Action Row */}
+          <div className="page-heading-row">
+            <div>
+              <h1>Collaborative Workspaces</h1>
+              <p>Analyze data intelligence interactively with your team using Llama 3B instances.</p>
+            </div>
+            <button className="btn-secondary-action" onClick={() => navigate('/dashboard')}>
+              ← Back to Dashboard
+            </button>
+          </div>
 
-        {error && <div className="error-message">{error}</div>}
+          {/* Interactive Navigation Tabs */}
+          <div className="tabs-navigation-wrapper">
+            <button
+              className={`tab-item-btn ${activeTab === 'list' ? 'active' : ''}`}
+              onClick={() => setActiveTab('list')}
+            >
+              <span className="tab-icon">📂</span> My Workspaces ({rooms.length})
+            </button>
+            <button
+              className={`tab-item-btn ${activeTab === 'join' ? 'active' : ''}`}
+              onClick={() => setActiveTab('join')}
+            >
+              <span className="tab-icon">🔗</span> Join via Code
+            </button>
+            <button
+              className={`tab-item-btn ${activeTab === 'create' ? 'active' : ''}`}
+              onClick={() => setActiveTab('create')}
+            >
+              <span className="tab-icon">✨</span> Create Workspace
+            </button>
+          </div>
 
-        {activeTab === 'list' && (
-          <div className="tab-content">
-            <h2>Your Chat Rooms</h2>
-            {loading ? (
-              <p className="loading">Loading rooms...</p>
-            ) : rooms.length === 0 ? (
-              <p className="empty-state">No rooms yet. Create or join one!</p>
-            ) : (
-              <div className="rooms-grid">
-                {rooms.map(room => (
-                  <div key={room._id} className="room-card">
-                    <button
-                      className="btn-delete-room"
-                      onClick={() => handleDeleteRoom(room._id, room.name)}
-                      title="Delete room"
-                    >
-                      Delete
-                    </button>
-                    <div className="room-info">
-                      <h3>{room.name}</h3>
-                      <p>{room.description}</p>
-                      <div className="room-meta">
-                        <span className="members">👥 {room.members?.length || 0} members</span>
-                        {room.creatorId === currentUser.id && (
-                          <span className="code-badge">Code: {room.code}</span>
-                        )}
+          {error && <div className="error-alert-banner">⚠️ {error}</div>}
+
+          {/* Tab 1: Room List View */}
+          {activeTab === 'list' && (
+            <div className="tab-pane-content">
+              {loading ? (
+                <div className="loading-state-container">
+                  <div className="spinner-ring"></div>
+                  <p>Loading active workspaces...</p>
+                </div>
+              ) : rooms.length === 0 ? (
+                <div className="empty-state-card">
+                  <div className="empty-icon">🧠</div>
+                  <h3>No Active Workspaces Found</h3>
+                  <p>Get started by creating a new AI analysis workspace or joining one with a secure code.</p>
+                  <div className="empty-actions">
+                    <button className="btn-primary-pro" onClick={() => setActiveTab('create')}>Create Workspace</button>
+                    <button className="btn-outline-pro" onClick={() => setActiveTab('join')}>Join Workspace</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rooms-grid-layout">
+                  {rooms.map(room => (
+                    <div key={room._id} className="room-card-item">
+                      {room.creatorId === currentUser.id && (
+                        <button
+                          className="btn-delete-card-action"
+                          onClick={() => handleDeleteRoom(room._id, room.name)}
+                          title="Delete room"
+                        >
+                          🗑️
+                        </button>
+                      )}
+                      
+                      <div className="room-card-body">
+                        <div className="room-badge-row">
+                          <span className="workspace-tag">Llama 3B Instance</span>
+                          {room.creatorId === currentUser.id && (
+                            <span className="code-badge-pro">Code: {room.code}</span>
+                          )}
+                        </div>
+                        <h3>{room.name}</h3>
+                        <p>{room.description || 'No specific description provided for this session workspace.'}</p>
+                      </div>
+
+                      <div className="room-card-footer">
+                        <span className="members-indicator">👥 {room.members?.length || 1} Active Peer(s)</span>
+                        <button
+                          className="btn-enter-room-action"
+                          onClick={() => handleEnterRoom(room._id)}
+                        >
+                          Open Workspace →
+                        </button>
                       </div>
                     </div>
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => handleEnterRoom(room._id)}
-                    >
-                      Enter Room
-                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 2: Join Room View */}
+          {activeTab === 'join' && (
+            <div className="tab-pane-content form-card-centered">
+              <div className="form-card-box">
+                <h2>Join an Existing Workspace</h2>
+                <p>Enter the 6-character secure code shared by your project team member.</p>
+                
+                <form onSubmit={handleJoinRoom} className="professional-form">
+                  <div className="form-input-group">
+                    <label>Secure Room Code</label>
+                    <input
+                      type="text"
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                      placeholder="e.g., REV99X"
+                      maxLength="6"
+                      required
+                    />
                   </div>
-                ))}
+                  <button
+                    type="submit"
+                    className="btn-primary-pro full-width"
+                    disabled={loading}
+                  >
+                    {loading ? 'Verifying & Joining...' : 'Access Workspace'}
+                  </button>
+                </form>
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {activeTab === 'join' && (
-          <div className="tab-content">
-            <h2>Join a Room</h2>
-            <form onSubmit={handleJoinRoom} className="form-container">
-              <div className="form-group">
-                <label>Room Code</label>
-                <input
-                  type="text"
-                  value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  placeholder="Enter room code (e.g., ABC123)"
-                  maxLength="6"
-                />
+          {/* Tab 3: Create Room View */}
+          {activeTab === 'create' && (
+            <div className="tab-pane-content form-card-centered">
+              <div className="form-card-box">
+                <h2>Launch New Analysis Workspace</h2>
+                <p>Create a fresh environment powered by Llama 3B for data evaluation.</p>
+                
+                <form onSubmit={handleCreateRoom} className="professional-form">
+                  <div className="form-input-group">
+                    <label>Workspace Name</label>
+                    <input
+                      type="text"
+                      value={roomName}
+                      onChange={(e) => setRoomName(e.target.value)}
+                      placeholder="e.g., Q3 Revenue Anomaly Assessment"
+                      required
+                    />
+                  </div>
+                  <div className="form-input-group">
+                    <label>Description (Optional)</label>
+                    <textarea
+                      value={roomDescription}
+                      onChange={(e) => setRoomDescription(e.target.value)}
+                      placeholder="Briefly describe the analytical objective of this room..."
+                      rows="3"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn-primary-pro full-width"
+                    disabled={loading}
+                  >
+                    {loading ? 'Deploying Instance...' : 'Create & Launch Room'}
+                  </button>
+                </form>
               </div>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={loading}
-              >
-                {loading ? 'Joining...' : 'Join Room'}
-              </button>
-            </form>
-          </div>
-        )}
+            </div>
+          )}
 
-        {activeTab === 'create' && (
-          <div className="tab-content">
-            <h2>Create a New Room</h2>
-            <form onSubmit={handleCreateRoom} className="form-container">
-              <div className="form-group">
-                <label>Room Name</label>
-                <input
-                  type="text"
-                  value={roomName}
-                  onChange={(e) => setRoomName(e.target.value)}
-                  placeholder="Enter room name"
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label>Description (Optional)</label>
-                <textarea
-                  value={roomDescription}
-                  onChange={(e) => setRoomDescription(e.target.value)}
-                  placeholder="Enter room description"
-                  rows="4"
-                />
-              </div>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={loading}
-              >
-                {loading ? 'Creating...' : 'Create Room'}
-              </button>
-            </form>
+        </div>
+      </main>
+
+      {/* Enterprise Footer */}
+      <footer className="app-footer-pro">
+        <div className="footer-content">
+          <p>© 2026 Revenue Lens AI — Enterprise Llama 3B Data Suite. All rights reserved.</p>
+          <div className="footer-links">
+            <span onClick={() => navigate('/terms')}>Privacy Policy</span>
+            <span>•</span>
+            <span onClick={() => navigate('/terms')}>Terms of Service</span>
+            <span>•</span>
+            <span>System Status: Optimal 🟢</span>
           </div>
-        )}
-      </div>
+        </div>
+      </footer>
     </div>
   );
 };
